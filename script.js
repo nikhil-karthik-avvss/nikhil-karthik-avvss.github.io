@@ -114,7 +114,7 @@ function onEnter(selector, cls, threshold) {
   document.querySelectorAll(selector).forEach(function (el) { obs.observe(el); });
 }
 
-var RULE_SELECTORS = '.entries, .work, .paper, .skills, .repos, .repo-loading, .contact-links';
+var RULE_SELECTORS = '.entries, .work, .skills, .contact-links';
 
 function observeReveal(el) {
   var r = el.getBoundingClientRect();
@@ -170,66 +170,20 @@ else window.addEventListener('load', initReveal);
   });
 })();
 
-/* ── GITHUB REPOS ── */
-var FALLBACK_REPOS = [
-  { name: 'plagcheck',             language: 'Python',     description: 'CLI tool comparing PDF assignments across text, code (AST), visuals (perceptual hashing), and structure. Fully offline.' },
-  { name: 'legal-assistant',       language: 'Python',     description: 'Police station management with Mistral LLM chatbot, Django API, Next.js frontend, and Neo4j graph database.' },
-  { name: 'qr-guard',              language: 'Python',     description: 'Malicious QR code detection using heuristic rules and an ML classifier to label URLs safe, suspicious, or malicious.' },
-  { name: 'silent-loop-detector',  language: 'Python',     description: 'Network loop detection via TTL variation and packet timing, with a real-time Flask dashboard.' },
-  { name: 'unet-change-detection', language: 'Python',     description: 'U-Net segmentation on the Inria aerial dataset for pixel-level change detection with CLAHE preprocessing.' },
-  { name: 'lost-and-found',        language: 'JavaScript', description: 'Full-stack Lost & Found platform with Vue.js, Spring Boot, and MongoDB.' }
-];
+/* ── GITHUB REPO COUNT (hero) ── */
 var GH_PROFILE = 'https://github.com/nikhil-karthik-avvss';
-
-function renderRepos(repos) {
-  var container = document.getElementById('repo-container');
-  var loading = document.getElementById('repo-loading');
-  if (!container) return;
-  if (!repos.length) { if (loading) loading.textContent = 'No repositories found.'; return; }
-  if (loading) loading.hidden = true;
-  container.hidden = false;
-
-  repos.forEach(function (repo) {
-    var meta = [repo.language || 'Code'];
-    if (repo.stargazers_count) meta.push('★ ' + repo.stargazers_count);
-    if (repo.updated_at) {
-      meta.push(new Date(repo.updated_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }));
-    }
-    var a = document.createElement('a');
-    a.className = 'repo reveal';
-    a.href = repo.html_url || GH_PROFILE;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    a.innerHTML =
-      '<span class="repo-name">' + esc(repo.name) + '</span>' +
-      '<span class="repo-desc">' + esc(repo.description || '') + '</span>' +
-      '<span class="repo-meta">' + esc(meta.join(' · ')) + '</span>';
-    container.appendChild(a);
-    if (document.body.classList.contains('js-ready')) observeReveal(a);
-  });
-}
-
-function loadRepos() {
+(function () {
   var countEl = document.getElementById('gh-repos');
-  Promise.all([
-    fetch('https://api.github.com/users/nikhil-karthik-avvss'),
-    fetch('https://api.github.com/users/nikhil-karthik-avvss/repos?sort=updated&per_page=20')
-  ]).then(function (res) {
-    if (!res[0].ok || !res[1].ok) throw new Error('HTTP error');
-    return Promise.all([res[0].json(), res[1].json()]);
-  }).then(function (data) {
-    var user = data[0], repos = data[1];
-    if (!Array.isArray(repos)) throw new Error('API error');
-    if (countEl && user.public_repos) countUp(countEl, user.public_repos);
-    var filtered = repos.filter(function (r) { return !r.fork && r.name !== 'nikhil-karthik-avvss'; }).slice(0, 6);
-    renderRepos(filtered.length ? filtered : FALLBACK_REPOS);
+  if (!countEl) return;
+  fetch('https://api.github.com/users/nikhil-karthik-avvss').then(function (res) {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  }).then(function (user) {
+    if (user.public_repos) countUp(countEl, user.public_repos);
   }).catch(function (e) {
-    console.warn('GitHub API unavailable, using fallback:', e.message);
-    renderRepos(FALLBACK_REPOS);
-    if (countEl && countEl.textContent === '—') countEl.textContent = '10+';
+    console.warn('GitHub API unavailable, keeping default count:', e.message);
   });
-}
-loadRepos();
+})();
 
 /* ── CERTIFICATE LIGHTBOX ── */
 (function () {
@@ -280,11 +234,10 @@ loadRepos();
     { label: 'About',        icon: '→', group: 'Sections', section: '#about' },
     { label: 'Education',    icon: '→', group: 'Sections', section: '#education' },
     { label: 'Experience',   icon: '→', group: 'Sections', section: '#experience' },
+    { label: 'Projects',     icon: '→', group: 'Sections', section: '#projects' },
     { label: 'Research',     icon: '→', group: 'Sections', section: '#research' },
     { label: 'Achievements', icon: '→', group: 'Sections', section: '#achievements' },
-    { label: 'Projects',     icon: '→', group: 'Sections', section: '#projects' },
     { label: 'Skills',       icon: '→', group: 'Sections', section: '#skills' },
-    { label: 'GitHub',       icon: '→', group: 'Sections', section: '#github-section' },
     { label: 'Contact',      icon: '→', group: 'Sections', section: '#contact' },
     { label: 'GitHub profile', icon: '↗', group: 'Links', href: GH_PROFILE },
     { label: 'Send email',     icon: '@', group: 'Links', href: 'mailto:nikhilkarthik1avvss@gmail.com' },
@@ -379,4 +332,62 @@ loadRepos();
 
   if (backdrop) backdrop.addEventListener('click', closePalette);
   if (hintBtn) hintBtn.addEventListener('click', openPalette);
+})();
+
+/* ── ABBREVIATION INFO BOXES (hover on desktop, tap on touch) ── */
+(function () {
+  var abbrs = document.querySelectorAll('abbr[title]');
+  if (!abbrs.length) return;
+  var tip = document.createElement('div');
+  tip.className = 'tip';
+  tip.setAttribute('role', 'tooltip');
+  document.body.appendChild(tip);
+  var current = null;
+
+  function hide() {
+    if (!current) return;
+    current.title = current.dataset.tip; // put the native title back
+    current = null;
+    tip.classList.remove('open');
+  }
+
+  function show(el) {
+    if (current === el) return;
+    hide();
+    current = el;
+    el.dataset.tip = el.title;
+    el.removeAttribute('title'); // avoid a second, native tooltip
+    // "Expansion: plain-language note" -> term, expansion and note on separate lines
+    var text = el.dataset.tip, cut = text.indexOf(': ');
+    var parts = [['tip-term', el.textContent.trim()], ['tip-full', cut > 0 ? text.slice(0, cut) : text]];
+    if (cut > 0) { var note = text.slice(cut + 2); parts.push(['tip-note', note.charAt(0).toUpperCase() + note.slice(1) + '.']); }
+    tip.textContent = '';
+    parts.forEach(function (p) {
+      var span = document.createElement('span');
+      span.className = p[0];
+      span.textContent = p[1];
+      tip.appendChild(span);
+    });
+    var r = el.getClientRects()[0], w = tip.offsetWidth, h = tip.offsetHeight;
+    var left = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, document.documentElement.clientWidth - w - 12));
+    var top = r.top - h - 8;
+    if (top < 72) top = r.bottom + 8; // keep clear of the navbar
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    tip.classList.add('open');
+  }
+
+  abbrs.forEach(function (el) {
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') show(el); });
+    el.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hide(); });
+    el.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (e.pointerType === 'mouse') return;
+      if (current === el) hide(); else show(el);
+    });
+  });
+  document.addEventListener('click', hide);
+  window.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener('resize', hide);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
 })();
